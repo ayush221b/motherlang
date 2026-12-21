@@ -69,7 +69,7 @@ class Lexer {
       } else if (_matchIdentifier()) {
         tokens.add(Token(TokenType.identifier, _extractString()));
       } else {
-        throw Exception("Unexpected character: ${input[_position]}");
+        throw FormatException('Unexpected character', input, _position);
       }
 
       _skipWhitespace();
@@ -78,7 +78,11 @@ class Lexer {
     return tokens;
   }
 
-  bool _matchKeyword() {
+  late final _keywords = _buildKeywords();
+  static final _identifier = RegExp(r'[a-zA-Z_][a-zA-Z0-9_]*');
+  static final _word = RegExp(r'[a-zA-Z0-9_]');
+
+  List<MapEntry<String, TokenType>> _buildKeywords() {
     final keywords = {
       languageDefinition.variableDeclarationKeyword:
           TokenType.variableDeclaration,
@@ -111,7 +115,21 @@ class Lexer {
       // ... Add more keywords in the future, or make more customisable
     };
 
-    for (final entry in keywords.entries) {
+    if (keywords.keys.any((word) => word.trim().isEmpty)) {
+      throw ArgumentError(
+          'Keywords must contain at least one visible character.');
+    }
+    if (keywords.length != TokenType.values.length - 3) {
+      throw ArgumentError(
+          'Keywords must be distinct from each other and operators.');
+    }
+    // Prefer "else if" over "else" and ">=" over ">".
+    return keywords.entries.toList()
+      ..sort((a, b) => b.key.length.compareTo(a.key.length));
+  }
+
+  bool _matchKeyword() {
+    for (final entry in _keywords) {
       if (_tryMatch(entry.key)) {
         tokens.add(Token(entry.value, entry.key));
         return true;
@@ -122,7 +140,13 @@ class Lexer {
 
   bool _tryMatch(String pattern) {
     if (input.startsWith(pattern, _position)) {
-      _position += pattern.length;
+      final end = _position + pattern.length;
+      if (end < input.length &&
+          _word.hasMatch(pattern[pattern.length - 1]) &&
+          _word.hasMatch(input[end])) {
+        return false;
+      }
+      _position = end;
       return true;
     }
     return false;
@@ -169,8 +193,9 @@ class Lexer {
       }
 
       // Check for unterminated string
-      if (_position >= input.length) {
-        throw Exception("Unterminated string");
+      if (_position >= input.length ||
+          input.codeUnitAt(_position) != quoteChar) {
+        throw FormatException('Unterminated string', input, _start);
       }
 
       _position++; // Move past the closing quote
@@ -180,8 +205,7 @@ class Lexer {
   }
 
   bool _matchIdentifier() {
-    final regexp = RegExp(r'[a-zA-Z_][a-zA-Z0-9_]*');
-    final match = regexp.firstMatch(input.substring(_position));
+    final match = _identifier.matchAsPrefix(input, _position);
     if (match != null) {
       _position += match.group(0)!.length;
       return true;
@@ -197,7 +221,7 @@ class Lexer {
 
   String _extractString() {
     var stringValue = input.substring(_start, _position);
-    if (stringValue.startsWith('"') && stringValue.endsWith('"')) {
+    if (stringValue.startsWith('"') || stringValue.startsWith("'")) {
       stringValue = stringValue.substring(1, stringValue.length - 1);
     }
     return stringValue;

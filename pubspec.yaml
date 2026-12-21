@@ -1,13 +1,11 @@
 name: motherlang
-description: Create any esolang
-version: 0.0.1
+description: Build a small programming language in Dart by choosing keywords for loops, variables, conditions and output.
+version: 0.0.2
 repository: https://github.com/ayush221b/motherlang
+topics: [interpreter, parser, language]
 
 environment:
   sdk: ^3.3.0
-
-# Add regular dependencies here.
-dependencies:
 
 dev_dependencies:
   lints: ^3.0.0

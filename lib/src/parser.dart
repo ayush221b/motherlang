@@ -70,10 +70,11 @@ class Parser {
     List<Stmt> statements = [];
     _expect(TokenType.leftBrace);
 
-    while (!_tryMatch(TokenType.rightBrace) && !_isAtEnd()) {
+    while (!_isAtEnd() && _tokens[_current].type != TokenType.rightBrace) {
       statements.add(parseStatement());
     }
 
+    _expect(TokenType.rightBrace);
     return statements;
   }
 
@@ -195,6 +196,9 @@ class Parser {
   }
 
   Expr parsePrimaryExpr() {
+    if (_isAtEnd()) {
+      throw const FormatException('Expected an expression at end of input');
+    }
     if (_tokens[_current].type == TokenType.number) {
       double value = double.tryParse(_tokens[_current].value) ?? 0.0;
       _current++; // Advance token index
@@ -236,6 +240,9 @@ class Parser {
 
   void _expect(TokenType type) {
     if (_tryMatch(type)) return;
+    if (_isAtEnd()) {
+      throw FormatException('Expected ${type.name} at end of input');
+    }
     throw Exception(
         'Expected ${type.name} but got ${_tokens[_current].type.name}');
   }
